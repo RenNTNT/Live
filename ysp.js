@@ -1,26 +1,40 @@
-/*
- * ysp.js —— 央视频直播「单文件 JS 取址」
- * 适配 iLaTV v212 的 js: 链：js:https://.../ysp.js?id=cctv1
+/**
+ * ysp_v2.js —— iLaTV v223「POST 同步桥」专用央视频取址草稿
  *
- * 纯自包含：只用浏览器原生全局（JSON / Math / Date / encodeURIComponent）
- * 与宿主注入的 ku9.get(url, headers) 同步文本桥，无任何外部依赖、无网络后端。
+ * 用法：
+ *   js:https://<你的直链>/ysp_v2.js?id=cctv1
+ *   ?id= 支持频道表名 / livepid / cnlid:livepid，与旧 ysp.js 同款。
  *
- * 原理（网页版 encryptVer=8.1 公开口径）：
- *   cKey = '--01' + HEX( AES-128-CBC( PKCS7("|qn|vid|tt|...") ) ).toUpperCase()
- *   固定 KEY / IV，qn 为 32 位有符号滚动哈希
- *   GET https://liveinfo.yangshipin.cn/?...&cKey=...&cnlid=<vid>&livepid=<pid>
- *   返回 JSON 的 playurl 即明文 HLS，直接交给 PlayerCore
+ * 与旧 ysp.js 的区别：不再走 2021 年网页版 liveinfo 8.1 的 GET 接口，
+ * 改走 PC 版三步协议（口径来自 NativeWasmTv 的
+ * YangshipinApiPayload / YangshipinNativeResolver，逐项翻译为纯 JS）：
+ *   POST player-api.yangshipin.cn/v1/player/auth
+ *   GET  h5access.yangshipin.cn/web/open/token
+ *   POST player-api.yangshipin.cn/v1/player/get_live_info
+ *   → data.playurl（+ extended_param）
  *
- * 选台：?id=频道名（下表） / ?id=<livepid> / ?id=<cnlid>:<livepid>
- * 失败一律 throw，App 会明确弹「脚本执行失败：…」，不会把脚本地址当流播。
+ * 依赖工程侧 v223 的两个桥：
+ *   ku9.get(u, h)          GET  文本（v212 已有，行为未变）
+ *   ku9.post(u, h, body)   POST 文本（v223 新增，共用同一套白名单 / 8s / 512KB）
+ *
+ * ★ 唯一未封口处：tokenRnd(guid, ts) 与 sign(guid, token, input) 在官方里
+ *   是 native 签名。本脚本不假装有，统一走可注入钩子 __YSP_SIGN__：
+ *     window.__YSP_SIGN__ = {
+ *       tokenRnd: function(guid, tsMs){ ... },
+ *       sign:     function(guid, token, input){ ... }
+ *     };
+ *   未注入时明确抛错，不会静默返回坏地址。WASM 模块建议以 base64 文本
+ *   由 ku9.get 取回再 atob → Uint8Array → WebAssembly.instantiate，
+ *   环境桩参考 TvWasm/cjs 的 sites/yangshipin.cn/scripts/import-hook.js。
+ *
+ * 边界：站点按设备/IP 计数风控，请勿高频换台；出地址有短租约，每次起播现算。
+ *       本文件是待实机校准的草稿，不是已验证可播的成品。
  */
-
-(function (root) {
+(function (global) {
   'use strict';
 
   // ---------------------------------------------------------------- 频道表
-  // [cnlid(网页版 vid), livepid]。央视系为公开资料交叉可核的部分；
-  // 想加台就在表尾补一行，或用 ?id=cnlid:livepid 直接传，不必改代码。
+  // [cnlid, livepid]。与旧 ysp.js 完全一致；想加台在表尾补一行即可。
   var CH = {
     'cctv1':      [2000210103, 600001859],
     'cctv2':      [2000203603, 600001800],
@@ -46,9 +60,114 @@
     'cgtn':       [2001656803, 600001817]
   };
   var BY_PID = {};
-  for (var k in CH) if (CH.hasOwnProperty(k)) BY_PID[String(CH[k][1])] = CH[k];
+  for (var ck in CH) if (Object.prototype.hasOwnProperty.call(CH, ck))
+    BY_PID[String(CH[ck][1])] = CH[ck];
 
-  // ---------------------------------------------------------------- AES-128
+  // ---------------------------------------------------------------- 常量
+  var APP_ID = '519748109';
+  var APP_VERSION = 'V1.0.0';
+  var PLATFORM = '5910204';
+  var AUTH_SALT = 'n@7QKk%YeSjfw%22';
+  var LIVE_SALT = '0f$IVHi9Qno?G';
+  var CKEY_KEY = '48e5918a74ae21c972b90cce8af6c8be';
+  var CKEY_IV  = '9a7e7d23610266b1d9fbf98581384d92';
+  var TICKET_KEY = '6a70e9ac007ccc384c28a88dfd2211decb66494bca83bd6178f85732b2eacc9594e4e5ab720ec3a43e87b3c72b86192ff0dfea8fa8f47794d8792668438c';
+  var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+         + '(KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36';
+  var API = 'https://player-api.yangshipin.cn/v1/player/';
+  var RANDOM_CHARS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  var SDK_ORDER = ['adjust', 'app_version', 'appVer', 'channel', 'cKey', 'cmd',
+    'cnlid', 'defn', 'devid', 'dtype', 'encryptVer', 'guid', 'livepid',
+    'otype', 'platform', 'sphttps', 'stream'];
+
+  function enc(v) { return encodeURIComponent(String(v)); }
+  function randomText(n) {
+    var s = '';
+    while (s.length < n) s += RANDOM_CHARS.charAt(Math.floor(Math.random() * RANDOM_CHARS.length));
+    return s;
+  }
+  function createGuid(timeMs) {
+    var p = BigIntLike36(timeMs);
+    if (p.length > 8) p = p.substring(p.length - 8);
+    var v = p + '_';
+    while (v.length < 20) v += RANDOM_CHARS.charAt(Math.floor(Math.random() * 36));
+    return v.substring(0, 20);
+  }
+  function BigIntLike36(n) {
+    var s = '';
+    n = Math.floor(n);
+    if (n === 0) return '0';
+    while (n > 0) { s = '0123456789abcdefghijklmnopqrstuvwxyz'.charAt(n % 36) + s; n = Math.floor(n / 36); }
+    return s;
+  }
+  function joinSorted(map) {
+    var keys = [], i;
+    for (var k in map) if (Object.prototype.hasOwnProperty.call(map, k)) keys.push(k);
+    keys.sort();
+    var out = [];
+    for (i = 0; i < keys.length; i++) out.push(keys[i] + '=' + map[keys[i]]);
+    return out.join('&');
+  }
+  function hex(bytes, upper) {
+    var d = upper ? '0123456789ABCDEF' : '0123456789abcdef', s = '';
+    for (var i = 0; i < bytes.length; i++)
+      s += d.charAt((bytes[i] >>> 4) & 15) + d.charAt(bytes[i] & 15);
+    return s;
+  }
+  function hexBytes(h) {
+    var o = [];
+    for (var i = 0; i < h.length; i += 2) o.push(parseInt(h.substr(i, 2), 16));
+    return o;
+  }
+  function utf8Bytes(s) {
+    var t = unescape(encodeURIComponent(s)), o = [];
+    for (var i = 0; i < t.length; i++) o.push(t.charCodeAt(i) & 0xff);
+    return o;
+  }
+
+  // ---------------------------------------------------------------- MD5
+  var MD5_S = [7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+    5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+    4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+    6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21];
+  var MD5_K = [];
+  for (var mi = 0; mi < 64; mi++)
+    MD5_K.push(Math.floor(Math.abs(Math.sin(mi + 1)) * 0x100000000) >>> 0);
+  function rotl(x, n) { return ((x << n) | (x >>> (32 - n))) >>> 0; }
+  function md5(text) {
+    var b = utf8Bytes(text), bitLen = b.length * 8;
+    b.push(0x80);
+    while (b.length % 64 !== 56) b.push(0);
+    var lo = bitLen >>> 0, hi = Math.floor(bitLen / 0x100000000);
+    for (var q = 0; q < 4; q++) b.push((lo >>> (8 * q)) & 0xff);
+    for (q = 0; q < 4; q++) b.push((hi >>> (8 * q)) & 0xff);
+    var a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+    for (var off = 0; off < b.length; off += 64) {
+      var M = [];
+      for (var j = 0; j < 16; j++)
+        M.push((b[off + 4 * j] | (b[off + 4 * j + 1] << 8)
+          | (b[off + 4 * j + 2] << 16) | (b[off + 4 * j + 3] << 24)) >>> 0);
+      var A = a0, B = b0, C = c0, D = d0, F, g;
+      for (var i = 0; i < 64; i++) {
+        if (i < 16) { F = (B & C) | (~B & D); g = i; }
+        else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+        else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; }
+        else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+        F = (F + A + MD5_K[i] + M[g]) | 0;
+        A = D; D = C; C = B;
+        B = (B + rotl(F, MD5_S[i])) | 0;
+      }
+      a0 = (a0 + A) | 0; b0 = (b0 + B) | 0;
+      c0 = (c0 + C) | 0; d0 = (d0 + D) | 0;
+    }
+    var out = [];
+    [a0, b0, c0, d0].forEach(function (v) {
+      for (var q2 = 0; q2 < 4; q2++) out.push((v >>> (8 * q2)) & 0xff);
+    });
+    return hex(out, false);
+  }
+
+  // ---------------------------------------------------------------- AES-128-CBC / PKCS7
   var SBOX = null;
   function gmul(a, b) {
     var r = 0;
@@ -75,24 +194,13 @@
     return s;
   }
   function xtime(a) { return ((a << 1) ^ ((a >> 7) * 0x1b)) & 0xff; }
-  function hexBytes(h) {
-    var o = [];
-    for (var i = 0; i < h.length; i += 2) o.push(parseInt(h.substr(i, 2), 16));
-    return o;
-  }
-  var KEY = hexBytes('4E2918885FD98109869D14E0231A0BF4');
-  var IV  = hexBytes('16B17E519DDD0CE5B79D7A63A4DD801C');
-
   function expandKey(key) {
     var S = buildSbox(), w = [], i;
     for (i = 0; i < 4; i++) w.push([key[4 * i], key[4 * i + 1], key[4 * i + 2], key[4 * i + 3]]);
     var rcon = 1;
     for (i = 4; i < 44; i++) {
       var t = w[i - 1].slice();
-      if (i % 4 === 0) {
-        t = [S[t[1]] ^ rcon, S[t[2]], S[t[3]], S[t[0]]];
-        rcon = xtime(rcon);
-      }
+      if (i % 4 === 0) { t = [S[t[1]] ^ rcon, S[t[2]], S[t[3]], S[t[0]]]; rcon = xtime(rcon); }
       var r = [];
       for (var j = 0; j < 4; j++) r[j] = w[i - 4][j] ^ t[j];
       w.push(r);
@@ -123,12 +231,10 @@
     }
     return s;
   }
-  function aesCbcPkcs7Hex(str) {
-    var b = [], i;
-    for (i = 0; i < str.length; i++) b.push(str.charCodeAt(i) & 0xff);
-    var pad = 16 - (b.length % 16);
+  function aesCbcPkcs7Hex(str, keyHex, ivHex) {
+    var b = utf8Bytes(str), pad = 16 - (b.length % 16), i;
     for (i = 0; i < pad; i++) b.push(pad);
-    var w = expandKey(KEY), prev = IV.slice(0), out = '';
+    var w = expandKey(hexBytes(keyHex)), prev = hexBytes(ivHex), out = '';
     for (var off = 0; off < b.length; off += 16) {
       var blk = [];
       for (i = 0; i < 16; i++) blk.push(b[off + i] ^ prev[i]);
@@ -138,37 +244,156 @@
     }
     return out.toUpperCase();
   }
-
-  // ---------------------------------------------------------------- cKey 8.1
   function qn(s) {
     var u = 0;
     for (var i = 0; i < s.length; i++) { u = (u << 5) - u + s.charCodeAt(i); u = u | 0; }
     return String(u);
   }
-  var GUID = 'ko7djb70_vbjvrg5gcm';
-  var APPVER = '3.0.37';
-  var PLATFORM = '4330701';
-  var SR = 'mg3c3b04ba';
-  var REF = 'https://m.yangshipin.cn/';
-  var UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 13_2_3 like Mac OS X) '
-         + 'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.0.3 Mobile/15E148 Safari/604.1';
+  function createCKey(cnlid, guid, seconds) {
+    var base = '|' + cnlid + '|' + seconds + '|mg3c3b04ba|' + APP_VERSION + '|' + guid
+      + '|' + PLATFORM + '|https://www.yangshipin.c'
+      + '|mozilla/5.0 (windows nt ||Mozilla|Netscape|Win32|';
+    return '--01' + aesCbcPkcs7Hex('|' + qn(base) + base, CKEY_KEY, CKEY_IV);
+  }
 
-  function makeCKey(vid, tt) {
-    var fn = '|' + vid + '|' + tt + '|' + SR + '|' + APPVER + '|' + GUID + '|' + PLATFORM
-           + '|' + REF + '|mozilla/5.0 (iphone; cpu||Mozilla|Netscape|Win32| ';
-    return '--01' + aesCbcPkcs7Hex('|' + qn(fn) + fn);
+  // ---------------------------------------------------------------- 载荷
+  function makePayload(ch, serverMs, defn) {
+    var guid = createGuid(serverMs);
+    return {
+      guid: guid,
+      ticketRandom: randomText(10),
+      requestId: '999999' + randomText(10) + serverMs,
+      liveRandom: randomText(10),
+      defn: defn,
+      ch: ch
+    };
   }
-  function flowid() {
-    var s = '';
-    while (s.length < 32) s += Math.floor(Math.random() * 0x100000000).toString(16);
-    return s.substr(0, 32);
+  function authBody(p) {
+    var m = { appid: 'ysp_pc', guid: p.guid, pid: String(p.ch[1]), rand_str: randomText(10) };
+    return 'pid=' + enc(m.pid) + '&guid=' + enc(m.guid) + '&appid=' + enc(m.appid)
+      + '&rand_str=' + enc(m.rand_str) + '&signature=' + md5(joinSorted(m) + AUTH_SALT);
   }
+  function liveBody(p, seconds) {
+    var m = {
+      cnlid: String(p.ch[0]), livepid: String(p.ch[1]), stream: '2', guid: p.guid,
+      cKey: createCKey(String(p.ch[0]), p.guid, seconds), adjust: '1', sphttps: '1',
+      platform: PLATFORM, cmd: '2', encryptVer: '8.1', dtype: '1', devid: 'devid',
+      otype: 'ojson', appVer: APP_VERSION, app_version: APP_VERSION,
+      channel: 'ysp_tx', defn: p.defn, rand_str: p.liveRandom
+    };
+    var body = JSON.parse(JSON.stringify(m));
+    body.adjust = 1;
+    body.signature = md5(joinSorted(m) + LIVE_SALT);
+    return JSON.stringify(body);
+  }
+  function sdkInput(body) {
+    var o = JSON.parse(body), parts = [];
+    for (var i = 0; i < SDK_ORDER.length; i++)
+      parts.push(SDK_ORDER[i] + '=' + (o[SDK_ORDER[i]] == null ? '' : String(o[SDK_ORDER[i]])));
+    return md5(parts.join('&'));
+  }
+  function ticket(p, seconds) {
+    var plain = p.ch[1] + '&' + seconds + '&' + p.guid + '&' + APP_ID + '&' + p.ticketRandom;
+    var out = '';
+    for (var i = 0; i < plain.length; i++) {
+      var key = (i * 2 + 2 <= TICKET_KEY.length)
+        ? parseInt(TICKET_KEY.substring(i * 2, i * 2 + 2), 16) : 0;
+      var b = plain.charCodeAt(i) ^ key;
+      out += (b < 16 ? '0' : '') + b.toString(16);
+    }
+    return out;
+  }
+  function headers(p, json) {
+    return {
+      'User-Agent': UA,
+      'Origin': 'https://www.yangshipin.cn',
+      'Referer': 'https://www.yangshipin.cn/',
+      'Accept': 'application/json, text/plain, */*',
+      'Content-Type': json ? 'application/json;charset=UTF-8'
+        : 'application/x-www-form-urlencoded;charset=UTF-8',
+      'yspappid': APP_ID,
+      'Cookie': 'guid=' + p.guid + '; versionName=99.99.99; versionCode=999999; '
+        + 'vplatform=109; platformVersion=Chrome; deviceModel=148; newLogin=1; '
+        + 'pc_version=1.1.16; ysp_uinfo_pc=; nseqId=1; nrequest-id=' + p.requestId
+    };
+  }
+
+  // ---------------------------------------------------------------- 桥与签名钩子
+  function req(method, u, h, body) {
+    var t = method === 'POST' ? ku9.post(u, h, body) : ku9.get(u, h);
+    if (!t) throw new Error('央视频 ' + method + ' 请求失败（同步桥返回空）：' + u.split('?')[0]);
+    var j;
+    try { j = JSON.parse(t); } catch (e) { throw new Error('央视频响应非 JSON：' + u.split('?')[0]); }
+    return j;
+  }
+  function signer() {
+    var s = global.__YSP_SIGN__;
+    if (!s || typeof s.tokenRnd !== 'function' || typeof s.sign !== 'function')
+      throw new Error('缺少 __YSP_SIGN__ 签名钩子（tokenRnd / sign）：需注入站点 WASM 签名实现');
+    return s;
+  }
+  function validUrl(u) {
+    if (typeof u !== 'string') return false;
+    var m = /^(https?):\/\/([^/?#:]+)([^?#]*)/.exec(u);
+    if (!m) return false;
+    var host = m[2].toLowerCase();
+    return (host === 'ysp.cctv.cn' || host.slice(-12) === '.ysp.cctv.cn')
+      && m[3].indexOf('.m3u8') >= 0;
+  }
+
+  // ---------------------------------------------------------------- 三步
+  function resolve(p, seconds) {
+    var h0 = headers(p, false);
+    var auth = req('POST', API + 'auth', h0, authBody(p));
+    var data = auth && auth.data;
+    if (!auth || auth.code !== 0 || !data || !data.token || !data.ts)
+      throw new Error('央视频认证未返回 token/时间（code=' + (auth && auth.code) + '）');
+    var playerToken = String(data.token);
+    var sec = Number(data.ts);
+    var timestampMs = String(sec * 1000);
+    var s = signer();
+    var rnd = s.tokenRnd(p.guid, timestampMs);
+    if (!rnd) throw new Error('央视频签名随机数为空');
+
+    var tokenUrl = 'https://h5access.yangshipin.cn/web/open/token?yspappid=' + APP_ID
+      + '&guid=' + enc(p.guid)
+      + '&vappid=59306155&vsecret=b42702bf7309a179d102f3d51b1add2fda0bc7ada64cb801'
+      + '&raw=1&version=v1&ts=' + timestampMs + '&rnd=' + enc(rnd);
+    var tk = req('GET', tokenUrl, h0, null);
+    if (!tk || tk.ret !== 0 || !tk.data || !tk.data.token)
+      throw new Error('央视频 SDK token 为空');
+
+    var body = liveBody(p, sec);
+    var input = sdkInput(body);
+    var fullInput = input + '-' + p.guid + '-1-' + p.requestId;
+    var sig = s.sign(p.guid, String(tk.data.token), fullInput);
+    if (!sig) throw new Error('央视频 SDK 签名为空');
+
+    var h = headers(p, true);
+    h['yspplayertoken'] = playerToken;
+    h['yspticket'] = ticket(p, sec);
+    h['seqid'] = '1';
+    h['request-id'] = p.requestId;
+    h['yspsdkinput'] = input;
+    h['yspsdksign'] = sig + '-' + fullInput;
+
+    var live = req('POST', API + 'get_live_info', h, body);
+    var d = live && live.data;
+    var u = d ? d.playurl : '';
+    if (!live || live.code !== 0 || !validUrl(u))
+      throw new Error('央视频接口未返回可用线路 code=' + (live && live.code));
+    if (d.extended_param && String(u).indexOf(String(d.extended_param)) < 0)
+      u += String(d.extended_param);
+    return u;
+  }
+
+  // ---------------------------------------------------------------- 入口
   function param(u, name) {
-    var q = String(u || '').split('?')[1] || '';
-    var ps = q.split('&');
+    var q = String(u || '').split('?')[1] || '', ps = q.split('&');
     for (var i = 0; i < ps.length; i++) {
       var p = ps[i].split('=');
-      if (decodeURIComponent(p[0]) === name) return decodeURIComponent((p[1] || '').replace(/\+/g, ' '));
+      if (decodeURIComponent(p[0]) === name)
+        return decodeURIComponent((p[1] || '').replace(/\+/g, ' '));
     }
     return '';
   }
@@ -181,36 +406,15 @@
     if (BY_PID[id]) return BY_PID[id];
     throw new Error('未知频道：' + id + '（可用表内名称 / livepid / cnlid:livepid）');
   }
-
-  // ---------------------------------------------------------------- main
   function main(item) {
     var id = param(item && item.url, 'id') || param(item && item.url, 'pid');
     var ch = resolveChannel(id);
-    var vid = ch[0], pid = ch[1];
-    var tt = Math.floor(Date.now() / 1000);
-    var cKey = makeCKey(vid, tt);
-    var p = {
-      cmd: 2, cnlid: vid, pla: 0, stream: 2, system: 1, appVer: APPVER,
-      encryptVer: '8.1', qq: 0, device: 'PC', guid: GUID, defn: 'auto',
-      host: 'yangshipin.cn', livepid: pid, logintype: 1, vip_status: 1,
-      livequeue: 1, fntick: tt, tm: tt, sdtfrom: 113, platform: PLATFORM,
-      cKey: cKey, queueStatus: 0, uhd_flag: 4, flowid: flowid(), sphttps: 1
-    };
-    var qs = [];
-    for (var k in p) if (p.hasOwnProperty(k)) qs.push(k + '=' + encodeURIComponent(p[k]));
-    var api = 'https://liveinfo.yangshipin.cn/?' + qs.join('&');
-    var text = ku9.get(api, { 'User-Agent': UA, 'Referer': REF });
-    if (!text) throw new Error('取流接口无响应（可能被 403 / 超时 / 网络拦截）');
-    var j;
-    try { j = JSON.parse(text); } catch (e) { throw new Error('取流接口返回的不是 JSON'); }
-    if (j.iretcode !== undefined && Number(j.iretcode) !== 0)
-      throw new Error('接口 ' + j.iretcode + '：' + (j.errinfo || '权限验证失败'));
-    var url = j.playurl || (j.data && j.data.playurl) || '';
-    if (!/^https?:\/\//.test(url)) throw new Error('接口未返回 playurl');
-    return { url: url };
+    var now = Date.now();
+    var p = makePayload(ch, now, 'fhd');
+    return { url: resolve(p, Math.floor(now / 1000)) };
   }
 
-  root.main = main;
-  // 便于外部校准算法，不影响取址链
-  root.__ysp = { makeCKey: makeCKey, qn: qn, aes: aesCbcPkcs7Hex, channels: CH };
+  global.main = main;
+  global.__YSPV2__ = { md5: md5, createCKey: createCKey, liveBody: liveBody,
+    sdkInput: sdkInput, ticket: ticket, headers: headers, resolveChannel: resolveChannel };
 })(typeof window !== 'undefined' ? window : this);
