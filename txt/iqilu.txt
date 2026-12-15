@@ -1,7 +1,6 @@
 山东卫视,js:https://raw.githubusercontent.com/RenNTNT/Live/main/js/iqilu.js
 ?orgid=21&num=0
-山东新闻,js:https://raw.githubusercontent.com/RenNTNT/Live/main/js/iqilu.js
-?orgid=21&num=1
+山东新闻,js:https://raw.githubusercontent.com/RenNTNT/Live/main/js/iqilu.js?qlpd
 山东齐鲁,js:https://raw.githubusercontent.com/RenNTNT/Live/main/js/iqilu.js
 ?orgid=21&num=2
 山东体育休闲,js:https://raw.githubusercontent.com/RenNTNT/Live/main/js/iqilu.js
