@@ -1,24 +1,27 @@
 /**
- * iqilu.js —— iLaTV 单 js 取址链：山东台（齐鲁网）专用  v2
+ * iqilu.js —— iLaTV 单 js 取址链：山东台（齐鲁网）专用  v3
  *
  * 用法（订阅里一行一个频道，只改 ?id=）：
  *   山东卫视,js:https://<你的直链>/iqilu.js?id=sdtv
- *   山东农科,js:https://<你的直链>/iqilu.js?id=nkpd&full=1
+ *   山东农科,js:https://<你的直链>/iqilu.js?id=nkpd&old=1
  *
  * ?id= 支持频道代号（sdtv / qlpd / ggpd ...）、中文别名、整段播放页 URL；
- *      ?old=1 先走旧线路；?proxy=1 返回本机 /hls 代理地址；
- *      ?full=1 额外试公开收录的备用 IP 线路（默认不开，避免多余请求）。
+ *      ?old=1 先走旧线路（最快，最多 2 次请求）；
+ *      ?proxy=1 返回本机 /hls 代理地址；
+ *      ?full=1 放开请求预算、试全部同族与备用线路（慢，仅排查用）。
  *
  * 形态对齐本项目 v212 / v223 取址链：同步 IIFE，main(item) 同步 return {url}；
  * 只依赖 ku9.get(u, h)（/jsfetch 同步文本桥，8s / 512KB，headers 白名单），
  * 纯 ES5、不建 WebView、不引 native 库、不加载任何页面资源。
  *
- * v2 针对「页面与旧线路均无可用清单」：
- *   1) 播放页带站点自己的 ?_t_t_t= 随机参数，避开 CDN 缓存壳；
- *   2) 页面是 SPA 壳时，最多再拉 1 份外链播放 JS 文本嗅探（仍不渲染）；
- *   3) 旧线路扩到同族 https / jsy 域 / index.m3u8 三种公开收录形态，
- *      并以「真 #EXTM3U / #EXT-X-」判定清单，不再把 403 页当成功；
- *   4) 失败时把逐条实测摘要拼进 toast，一次点击即可定位，无需抓包。
+ * v3 解决「解析超时（15 秒）」：
+ *   JsResolver.RESOLVE_TIMEOUT_MS = 15000，从入口就计时，且包含拉脚本
+ *   （FETCH_TIMEOUT_MS = 8000）、建离屏 WebView、/jsblank 导航、注入脚本执行。
+ *   脚本里的 ku9.get 是同步 XHR，每次最坏 8s，串行多发几次必然撞 15s，
+ *   宿主直接掐断成「解析超时」，看不到脚本诊断。v3 自带时间+次数预算：
+ *   · 默认最多 3 次请求 / 7s；&old=1 最多 2 次；&full=1 才放开到 6 次 / 9s
+ *   · 每次请求前检查预算，超了立刻停止并抛带诊断的错误（宿主能显示具体原因）
+ *   · 失败 toast 带「耗时X.Xs」，一眼区分是预算耗尽还是线路全空
  *
  * 边界：公开可访问不代表已获授权，请仅在合法授权范围内使用；
  *       备用线路为公开收录候选，可能已失效，需实机校验。
@@ -55,10 +58,23 @@
          + 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
   var REF = 'https://v.iqilu.com/';
 
-  /* ------------------------------ 小工具 ------------------------------ */
-
-  var DIAG = [];
+  /* ------------------- 预算：对齐 JsResolver 15s 总超时 ------------------- */
+  var T0 = 0, CALLS = 0, CAP = 3, BUDGET = 7000, DIAG = [];
+  function now() {
+    return (typeof Date !== 'undefined' && Date.now) ? Date.now() : 0;
+  }
+  function spent() { return now() - T0; }
   function note(s) { if (DIAG.length < 10) DIAG.push(String(s)); }
+  function secs(ms) { return (Math.round(ms / 100) / 10) + 's'; }
+  /** 请求前准入：返回 false 表示预算耗尽，调用方立刻收口 */
+  function allowed() {
+    if (CALLS >= CAP) { note('次数止' + CAP); return false; }
+    var e = spent();
+    if (e >= BUDGET) { note('耗时止' + secs(e)); return false; }
+    return true;
+  }
+
+  /* ------------------------------ 小工具 ------------------------------ */
 
   function param(u, k) {
     u = String(u == null ? '' : u);
@@ -82,14 +98,15 @@
     if (global && global.ku9 && global.ku9.get) return global.ku9;
     return null;
   }
-  function get(u, h) {
-    var k = bridge();
-    if (!k) throw new Error('缺少 ku9.get 同步桥');
-    return k.get(u, h || {}) || '';
-  }
   function tryGet(u, h) {
-    try { return get(u, h || headers()) || ''; }
-    catch (e) { note('桥异常:' + ((e && e.message) || e)); return ''; }
+    if (!allowed()) return '';
+    CALLS++;
+    var k = bridge();
+    if (!k) { note('桥缺'); throw new Error('缺少 ku9.get 同步桥'); }
+    try {
+      var t = k.get(u, h || headers()) || '';
+      return t;   // 请求明细不进 toast，避免挤掉语义诊断
+    } catch (e) { note('桥异常:' + ((e && e.message) || e)); return ''; }
   }
   function headers() {
     return { 'User-Agent': UA, 'Referer': REF, 'Accept': '*/*' };
@@ -213,7 +230,8 @@
     return '';
   }
 
-  /** 旧线路候选：同族 http/https、jsy 域、/live/<code>/index.m3u8 三种公开形态。 */
+  /** 旧线路候选：同族 http/https、jsy 域、/live/<code>/index.m3u8 三种公开形态。
+   *  默认只试第 0 条（把请求数让给页面/脚本），&full=1 才放开全部。 */
   function oldCandidates(code, full) {
     var a = [
       'http://livealone302.iqilu.com/iqilu/' + code + '.m3u8',
@@ -223,9 +241,11 @@
     if (full) {
       a.push('https://livealone302.iqilu.com/live/' + code + '/index.m3u8');
       a.push('https://jsylivealone302.iqilu.com/live/' + code + '/index.m3u8');
-      if (EXTRA[code]) a = a.concat(EXTRA[code]);
+      /* 同族 livealone302 上一轮已实测全空，full 时把公开收录的备用 IP 提前，
+         别把有限请求数重复花在已知失效的一族上。 */
+      if (EXTRA[code]) a = EXTRA[code].concat(a);
     }
-    return a;
+    return full ? a : a.slice(0, 1);
   }
   /** 严格清单判定：403/HTML 里出现 ".m3u8" 字样不再算成功。 */
   function isPlaylist(t) {
@@ -237,6 +257,7 @@
   function fromOld(code, full) {
     var list = oldCandidates(code, full);
     for (var i = 0; i < list.length; i++) {
+      if (!allowed()) return '';
       var t = tryGet(list[i]);
       if (isPlaylist(t)) { note('线' + i + '命中'); return list[i]; }
       note('线' + i + (t ? t.length + 'B非清单' : '空'));
@@ -259,17 +280,22 @@
     var code = resolveChannel(param(raw, 'id') || param(raw, 'pid') || param(raw, 'code'));
     var fast = param(raw, 'old') === '1';
     var full = param(raw, 'full') === '1';
-    DIAG.length = 0;
+    /* 默认 3 次 / 7s；&old=1 更紧；&full=1 才放开。留余量给宿主拉脚本(8s)
+       + WebView 冷启动，避免撞 JsResolver 的 15s 总超时。 */
+    CAP = fast ? 2 : (full ? 6 : 3);
+    BUDGET = fast ? 5000 : (full ? 9000 : 7000);
+    T0 = now(); CALLS = 0; DIAG.length = 0;
     var u = '';
     if (fast) {
-      u = fromOld(code, full);
+      u = fromOld(code, false);
       if (!u) u = fromPage(code);
     } else {
       u = fromPage(code);
       if (!u) u = fromOld(code, full);
     }
     if (!u) {
-      throw new Error('未取到 ' + CH[code] + ' 的 m3u8 地址｜' + DIAG.join('/'));
+      throw new Error('未取到 ' + CH[code] + ' 的 m3u8 地址｜'
+        + DIAG.join('/') + '｜' + CALLS + '次/' + secs(spent()));
     }
     if (param(raw, 'proxy') === '1') u = viaProxy(u);
     return { url: u };
@@ -279,6 +305,8 @@
   global.__ILATV_IQILU__ = {
     CH: CH, ALIAS: ALIAS, pick: pick, pageUrl: pageUrl,
     oldCandidates: oldCandidates, isPlaylist: isPlaylist,
-    diag: function () { return DIAG.slice(); }, resolveChannel: resolveChannel
+    diag: function () { return DIAG.slice(); },
+    budget: function () { return { cap: CAP, ms: BUDGET, calls: CALLS }; },
+    resolveChannel: resolveChannel
   };
 })(typeof window !== 'undefined' ? window : this);
