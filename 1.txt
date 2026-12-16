@@ -1,4 +1,3 @@
-#EXTM3U
 山东频道,#genre#
 山东卫视,js:https://raw.githubusercontent.com/RenNTNT/Live/main/1.js?id=sdtv
 山东齐鲁,js:https://raw.githubusercontent.com/RenNTNT/Live/main/1.js?id=qlpd
