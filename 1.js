@@ -61,9 +61,18 @@
     return '';
   }
   function esc(s) { return encodeURIComponent(String(s == null ? '' : s)); }
+  /* 工程 buildJs 把脚本全文拼进「var ku9 = ...」所在的外层 IIFE 里，
+     ku9 是局部变量、并不挂到 window 上；所以必须走词法作用域链的裸标识符，
+     不能写 window.ku9（会报「缺少 ku9.get 同步桥」）。下面再兼容两种兜底。 */
+  function bridge() {
+    if (typeof ku9 !== 'undefined' && ku9 && ku9.get) return ku9;
+    if (global && global.ku9 && global.ku9.get) return global.ku9;
+    return null;
+  }
   function get(u, h) {
-    if (!global.ku9 || !global.ku9.get) throw new Error('缺少 ku9.get 同步桥');
-    return global.ku9.get(u, h || {}) || '';
+    var k = bridge();
+    if (!k) throw new Error('缺少 ku9.get 同步桥');
+    return k.get(u, h || {}) || '';
   }
   function headers() {
     return { 'User-Agent': UA, 'Referer': REF, 'Accept': '*/*' };
