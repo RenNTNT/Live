@@ -5485,20 +5485,22 @@ global.__W2JS__=__W2JS__;
   function validUrl(u) {
     return typeof u === 'string' && /^https?:\/\//.test(u) && u.indexOf('.m3u8') >= 0;
   }
-  /** 在 data 里宽取一条可用 HLS：先 playurl，再同层/嵌套一层的字符串字段。 */
-  function pickUrl(d) {
-    if (!d || typeof d !== 'object') return '';
-    if (validUrl(d.playurl)) return d.playurl;
-    for (var k in d) {
-      if (!Object.prototype.hasOwnProperty.call(d, k)) continue;
-      var v = d[k];
+  /** 在 data 里宽取一条可用 HLS：playurl 优先，再递归两层（含数组、lr 线路表）。 */
+  function scan(o, depth) {
+    if (!o || typeof o !== 'object' || depth > 4) return '';
+    if (Object.prototype.hasOwnProperty.call(o, 'playurl') && validUrl(o.playurl)) return o.playurl;
+    for (var k in o) {
+      if (!Object.prototype.hasOwnProperty.call(o, k)) continue;
+      var v = o[k];
       if (validUrl(v)) return v;
       if (v && typeof v === 'object') {
-        for (var k2 in v) if (validUrl(v[k2])) return v[k2];
+        var r = scan(v, depth + 1);
+        if (r) return r;
       }
     }
     return '';
   }
+  function pickUrl(d) { return scan(d, 0); }
 
   // ---------------------------------------------------------------- 三步
   function resolve(p, seconds) {
@@ -5539,10 +5541,12 @@ global.__W2JS__=__W2JS__;
     var live = req('POST', API + 'get_live_info', h, body);
     var d = live && live.data;
     var u = pickUrl(d);
-    if (!live || live.code !== 0 || !validUrl(u))
-      throw new Error('线路code=' + (live && live.code)
-        + ' keys=' + (d ? Object.keys(d).slice(0, 8).join(',') : 'no-data').slice(0, 40)
-        + ' playurl=' + String(d && d.playurl || '').slice(0, 40));
+    if (!live || live.code !== 0 || !validUrl(u)) {
+      var ic = d ? d.code : '';
+      var ie = d ? String(d.errinfo || '') : '';
+      throw new Error('软失败 c=' + ic + ' err=' + ie.slice(0, 20)
+        + ' u=' + String(d && d.playurl || '').slice(0, 12));
+    }
     if (d.extended_param && String(u).indexOf(String(d.extended_param)) < 0)
       u += String(d.extended_param);
     return u;
