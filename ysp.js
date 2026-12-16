@@ -5503,7 +5503,7 @@ global.__W2JS__=__W2JS__;
   function pickUrl(d) { return scan(d, 0); }
 
   // ---------------------------------------------------------------- 三步
-  function resolve(p, seconds) {
+  function resolve(p, nowMs) {
     var h0 = headers(p, false);
     var auth = req('POST', API + 'auth', h0, authBody(p));
     var data = auth && auth.data;
@@ -5511,6 +5511,17 @@ global.__W2JS__=__W2JS__;
       throw new Error('央视频认证未返回 token/时间（code=' + (auth && auth.code) + '）');
     var playerToken = String(data.token);
     var sec = Number(data.ts);
+    // 参考实现 YangshipinNativeResolver：设备钟偏差 >60s 不得沿用旧身份做 SDK 签名，
+    // 用服务器时间重建 guid/requestId 并重新 auth（原来缺这一步）。
+    if (Math.abs(sec * 1000 - nowMs) > 60000) {
+      p = makePayload(p.ch, sec * 1000, p.defn);
+      h0 = headers(p, false);
+      auth = req('POST', API + 'auth', h0, authBody(p));
+      data = auth && auth.data;
+      if (!auth || auth.code !== 0 || !data || !data.token || !data.ts)
+        throw new Error('央视频校时认证失败（code=' + (auth && auth.code) + '）');
+      sec = Number(data.ts);
+    }
     var timestampMs = String(sec * 1000);
     var s = signer();
     var rnd = s.tokenRnd(p.guid, timestampMs);
@@ -5576,7 +5587,7 @@ global.__W2JS__=__W2JS__;
     var ch = resolveChannel(id);
     var now = Date.now();
     var p = makePayload(ch, now, 'fhd');
-    return { url: resolve(p, Math.floor(now / 1000)) };
+    return { url: resolve(p, now) };
   }
 
   global.main = main;
