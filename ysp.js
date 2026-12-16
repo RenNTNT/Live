@@ -323,7 +323,9 @@ function PureSigner() {
   }
   function liveBody(p, seconds) {
     var m = {
-      cnlid: String(p.ch[0]), livepid: String(p.ch[1]), stream: '2', guid: p.guid,
+      // 真实前端：d=x({...,stream:i||"",...})，调用方通常不传 stream → 空串。
+      // v1.4 写死 '2' 是唯一可由源码确证的取值偏差。
+      cnlid: String(p.ch[0]), livepid: String(p.ch[1]), stream: '', guid: p.guid,
       cKey: createCKey(String(p.ch[0]), p.guid, seconds), adjust: '1', sphttps: '1',
       platform: PLATFORM, cmd: '2', encryptVer: '8.1', dtype: '1', devid: 'devid',
       otype: 'ojson', appVer: APP_VERSION, app_version: APP_VERSION,
@@ -363,6 +365,12 @@ function PureSigner() {
   function headers(p, json) {
     return {
       'User-Agent': UA,
+      // 真 Chromium 会自动附 Client Hints；ku9 同步桥走 Java/OkHttp 不会，
+      // 故手动补齐，且版本与上面的 UA 自洽（Chrome/148 + Windows）。
+      'sec-ch-ua': '"Chromium";v="148", "Google Chrome";v="148", "Not:A-Brand";v="8"',
+      'sec-ch-ua-mobile': '?0',
+      'sec-ch-ua-platform': '"Windows"',
+      'Accept-Language': 'zh-CN,zh;q=0.9',
       'Origin': 'https://www.yangshipin.cn',
       'Referer': 'https://www.yangshipin.cn/',
       'Accept': 'application/json, text/plain, */*',
@@ -470,7 +478,7 @@ function PureSigner() {
     if (!sig) throw new Error('央视频 SDK 签名为空');
 
     var h = headers(p, true);
-    h['yspplayertoken'] = playerToken;
+    h['yspPlayerToken'] = playerToken;   // 与 netlog 真实请求头大小写一致
     h['yspticket'] = ticket(p, sec);
     h['seqid'] = '1';
     h['request-id'] = p.requestId;
@@ -483,8 +491,11 @@ function PureSigner() {
     if (!live || live.code !== 0 || !validUrl(u)) {
       var x = [];
       x.push('oc=' + (live ? live.code : 'null'));            // 外层 code
+      x.push('oret=' + (live ? (live.ret == null ? '-' : live.ret) : '-'));
+      x.push('omsg=' + String((live && live.msg) || '-').slice(0, 16));
       x.push('ic=' + (d ? (d.iretcode == null ? d.code : d.iretcode) : 'nodata'));
       x.push('err=' + String((d && (d.errinfo || d.msg)) || (live && live.msg) || '').slice(0, 24));
+      x.push('dk=' + (d ? Object.keys(d).slice(0, 6).join(',') : '-'));
       x.push('u=' + (u ? 'yes' : 'no'));
       x.push('in=' + input.slice(0, 8));                     // 我们送的 input 前 8 位
       x.push('bk=' + Object.keys(JSON.parse(body)).length);  // 实际 body 键数
