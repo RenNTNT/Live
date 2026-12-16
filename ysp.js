@@ -300,13 +300,27 @@ function PureSigner() {
     return 'pid=' + enc(m.pid) + '&guid=' + enc(m.guid) + '&appid=' + enc(m.appid)
       + '&rand_str=' + enc(m.rand_str) + '&signature=' + md5(joinSorted(m) + AUTH_SALT);
   }
-  /* 真实前端 nu()（chunk-vendors 1430530）的 get_live_info body：
-       d = x({cnlid,livepid,stream,guid,cKey,adjust,sphttps,platform,cmd,
-              encryptVer,dtype,devid,otype,appVer,app_version,channel},...)
-       a && (d.defn = a)
-     共 17 键；signature 只属于 auth 的 g 对象，rand_str 只在 get_video_info 里。
-     v1.2 之前多塞了 rand_str + signature，站点按收到的 body 重算
-     yspsdkinput 就与我们的头不一致 → code=400 server other error!。 */
+  /* 真实前端 nu()（chunk-vendors 1430530）case 31 的完整时序：
+       d = x({...16...},"sphttps","1"); a && (d.defn=a);   // 17 键
+       Jc.getSdkData(d, cb)  →  xu(d) 算 yspsdkinput（此时的 d 是 17 键）
+       d.rand_str = uu();                                  // 18 键
+       d["signature"] = au(C({}, d))                       // 对 18 键算
+       发出 19 键 body
+     au() = 键 sort() → k=decodeURI(v) 用 & 连 → 末尾拼 Tc(0f$IVHi9Qno?G) → hex_md5
+     xu() = 键 localeCompare 排序 → k=decodeURI(v) 用 & 连 → hex_md5（不加盐）
+     两者排序口径不同，不能混用；v1.3 误删 rand_str/signature 后站点直接回 c=-1。 */
+  function auSign(map) {
+    var keys = [], v, i;
+    for (var k in map) if (Object.prototype.hasOwnProperty.call(map, k)) keys.push(k);
+    keys.sort();                       // au/su 用的是默认 sort()
+    var out = [];
+    for (i = 0; i < keys.length; i++) {
+      v = map[keys[i]];
+      if (Object.prototype.toString.call(v) === '[object Array]') v = v.join();
+      out.push(keys[i] + '=' + decodeURI(v == null ? '' : String(v)));
+    }
+    return md5(out.join('&') + LIVE_SALT);
+  }
   function liveBody(p, seconds) {
     var m = {
       cnlid: String(p.ch[0]), livepid: String(p.ch[1]), stream: '2', guid: p.guid,
@@ -315,13 +329,16 @@ function PureSigner() {
       otype: 'ojson', appVer: APP_VERSION, app_version: APP_VERSION,
       channel: 'ysp_tx', defn: p.defn
     };
+    m.rand_str = p.liveRandom;
+    m.signature = auSign(m);           // 18 键（不含 signature 自身）
     return JSON.stringify(m);
   }
-  /* 真实前端 xu()/p()：对 body 全部键 localeCompare 排序，
-     拼 k=decodeURI(v)（数组先 join()）后 hex_md5。
-     站点按收到的 body 同样重算来比对 yspsdkinput，故必须严格一致。 */
+  /* 真实前端 xu()/Gc()：对 getSdkData 收到的 d（17 键）按 localeCompare 排序，
+     拼 k=decodeURI(v) 后 hex_md5。rand_str/signature 是 getSdkData 之后才追加的，
+     算 input 时必须剔除，否则与站点口径不符。 */
   function sdkInput(body) {
     var o = JSON.parse(body), keys = [], i;
+    delete o.rand_str; delete o.signature;
     for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) keys.push(k);
     keys.sort(function (a, b) { return a.localeCompare(b); });
     var parts = [];
@@ -464,10 +481,14 @@ function PureSigner() {
     var d = live && live.data;
     var u = pickUrl(d);
     if (!live || live.code !== 0 || !validUrl(u)) {
-      var ic = d ? d.code : '';
-      var ie = d ? String(d.errinfo || '') : '';
-      throw new Error('软失败 c=' + ic + ' err=' + ie.slice(0, 20)
-        + ' u=' + String(d && d.playurl || '').slice(0, 12));
+      var x = [];
+      x.push('oc=' + (live ? live.code : 'null'));            // 外层 code
+      x.push('ic=' + (d ? (d.iretcode == null ? d.code : d.iretcode) : 'nodata'));
+      x.push('err=' + String((d && (d.errinfo || d.msg)) || (live && live.msg) || '').slice(0, 24));
+      x.push('u=' + (u ? 'yes' : 'no'));
+      x.push('in=' + input.slice(0, 8));                     // 我们送的 input 前 8 位
+      x.push('bk=' + Object.keys(JSON.parse(body)).length);  // 实际 body 键数
+      throw new Error('软失败 ' + x.join(' '));
     }
     // 站点挑战：data.chanll.code 是 base64 的一段表达式，eval 得 revoi 值。
     // 取证包 chunk-vendors：u = n.playurl + "&revoi=" + c
