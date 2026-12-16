@@ -5483,12 +5483,21 @@ global.__W2JS__=__W2JS__;
     return s;
   }
   function validUrl(u) {
-    if (typeof u !== 'string') return false;
-    var m = /^(https?):\/\/([^/?#:]+)([^?#]*)/.exec(u);
-    if (!m) return false;
-    var host = m[2].toLowerCase();
-    return (host === 'ysp.cctv.cn' || host.slice(-12) === '.ysp.cctv.cn')
-      && m[3].indexOf('.m3u8') >= 0;
+    return typeof u === 'string' && /^https?:\/\//.test(u) && u.indexOf('.m3u8') >= 0;
+  }
+  /** 在 data 里宽取一条可用 HLS：先 playurl，再同层/嵌套一层的字符串字段。 */
+  function pickUrl(d) {
+    if (!d || typeof d !== 'object') return '';
+    if (validUrl(d.playurl)) return d.playurl;
+    for (var k in d) {
+      if (!Object.prototype.hasOwnProperty.call(d, k)) continue;
+      var v = d[k];
+      if (validUrl(v)) return v;
+      if (v && typeof v === 'object') {
+        for (var k2 in v) if (validUrl(v[k2])) return v[k2];
+      }
+    }
+    return '';
   }
 
   // ---------------------------------------------------------------- 三步
@@ -5529,9 +5538,11 @@ global.__W2JS__=__W2JS__;
 
     var live = req('POST', API + 'get_live_info', h, body);
     var d = live && live.data;
-    var u = d ? d.playurl : '';
+    var u = pickUrl(d);
     if (!live || live.code !== 0 || !validUrl(u))
-      throw new Error('央视频接口未返回可用线路 code=' + (live && live.code));
+      throw new Error('线路code=' + (live && live.code)
+        + ' keys=' + (d ? Object.keys(d).slice(0, 8).join(',') : 'no-data').slice(0, 40)
+        + ' playurl=' + String(d && d.playurl || '').slice(0, 40));
     if (d.extended_param && String(u).indexOf(String(d.extended_param)) < 0)
       u += String(d.extended_param);
     return u;
