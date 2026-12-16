@@ -338,9 +338,13 @@ function PureSigner() {
   /* 真实前端 xu()/Gc()：对 getSdkData 收到的 d（17 键）按 localeCompare 排序，
      拼 k=decodeURI(v) 后 hex_md5。rand_str/signature 是 getSdkData 之后才追加的，
      算 input 时必须剔除，否则与站点口径不符。 */
-  function sdkInput(body) {
+  function sdkInput(body, mode) {
     var o = JSON.parse(body), keys = [], i;
-    delete o.rand_str; delete o.signature;
+    // mode: '17' 剔除 rand_str+signature（前端 getSdkData 时序）
+    //       '18' 只剔除 signature（服务端若按 au() 的 18 键基准）
+    //       '19' 全键（服务端若直接对收到的 body 重算）
+    if (mode !== '19') delete o.signature;
+    if (mode === '17' || mode === undefined) delete o.rand_str;
     for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) keys.push(k);
     keys.sort(function (a, b) { return a.localeCompare(b); });
     var parts = [];
@@ -472,44 +476,52 @@ function PureSigner() {
       throw new Error('央视频 SDK token 为空');
 
     var body = liveBody(p, sec);
-    var input = sdkInput(body);
-    var fullInput = input + '-' + p.guid + '-1-' + p.requestId;
-    var sig = s.sign(p.guid, String(tk.data.token), fullInput);
-    if (!sig) throw new Error('央视频 SDK 签名为空');
-
-    var h = headers(p, true);
-    h['yspPlayerToken'] = playerToken;   // 与 netlog 真实请求头大小写一致
-    h['yspticket'] = ticket(p, sec);
-    h['seqid'] = '1';
-    h['request-id'] = p.requestId;
-    h['yspsdkinput'] = input;
-    h['yspsdksign'] = sig + '-' + fullInput;
-
-    var live = req('POST', API + 'get_live_info', h, body);
-    var d = live && live.data;
-    var u = pickUrl(d);
-    if (!live || live.code !== 0 || !validUrl(u)) {
-      var x = [];
-      x.push('oc=' + (live ? live.code : 'null'));            // 外层 code
-      x.push('oret=' + (live ? (live.ret == null ? '-' : live.ret) : '-'));
-      x.push('omsg=' + String((live && live.msg) || '-').slice(0, 16));
-      x.push('ic=' + (d ? (d.iretcode == null ? d.code : d.iretcode) : 'nodata'));
-      x.push('err=' + String((d && (d.errinfo || d.msg)) || (live && live.msg) || '').slice(0, 24));
-      x.push('dk=' + (d ? Object.keys(d).slice(0, 6).join(',') : '-'));
-      x.push('u=' + (u ? 'yes' : 'no'));
-      x.push('in=' + input.slice(0, 8));                     // 我们送的 input 前 8 位
-      x.push('bk=' + Object.keys(JSON.parse(body)).length);  // 实际 body 键数
-      throw new Error('软失败 ' + x.join(' '));
+    // oc=20301「签名验证失败」已到服务端验签层。取证包无 get_live_info 的
+    // 请求/响应体，无法静态判定服务端按几键重算 xu、以及 state.token 取谁，
+    // 故把能自洽的候选一次试完：auth / h5access 只发一次，仅重发 get_live_info。
+    // 每格的 sig 都用该格自己的 input / token 重算，保证内部自洽。
+    var MODES = p.modes || [
+      ['17', 'sdk'], ['18', 'sdk'], ['19', 'sdk'], ['17', 'pt']
+    ];
+    var deadline = Date.now() + 9000;   // 宿主总超时 15s，留 6s 余量
+    var report = [], live = null, d = null, u = '';
+    for (var mi = 0; mi < MODES.length; mi++) {
+      if (Date.now() > deadline - 2200) { report.push('budget'); break; }
+      var mode = MODES[mi][0], tokMode = MODES[mi][1];
+      var input = sdkInput(body, mode);
+      var fullInput = input + '-' + p.guid + '-1-' + p.requestId;
+      var tok = tokMode === 'pt' ? playerToken : String(tk.data.token);
+      var sig = s.sign(p.guid, tok, fullInput);
+      if (!sig) { report.push(mode + '/' + tokMode + ':nosig'); continue; }
+      var h = headers(p, true);
+      h['yspPlayerToken'] = playerToken;   // 与 netlog 真实请求头大小写一致
+      h['yspticket'] = ticket(p, sec);
+      h['seqid'] = '1';
+      h['request-id'] = p.requestId;
+      h['yspsdkinput'] = input;
+      h['yspsdksign'] = sig + '-' + fullInput;
+      live = req('POST', API + 'get_live_info', h, body);
+      d = live && live.data;
+      u = pickUrl(d);
+      if (live && live.code === 0 && validUrl(u)) {
+        // 站点挑战：data.chanll.code 是 base64 的一段表达式，eval 得 revoi 值。
+        if (!noRevoi(d)) {
+          var rv = revoi(d);
+          if (rv && String(u).indexOf('revoi=') < 0) u += '&revoi=' + encodeURIComponent(rv);
+        }
+        if (d.extended_param && String(u).indexOf(String(d.extended_param)) < 0)
+          u += String(d.extended_param);
+        if (mi > 0) u += '&ilatv_sig=' + mode + '-' + tokMode;  // 命中口径回传，便于固化
+        return u;
+      }
+      report.push(mode + '/' + tokMode + ':oc=' + (live ? live.code : 'null')
+        + '/' + String((live && live.msg) || (d && d.errinfo) || '-').slice(0, 10));
     }
-    // 站点挑战：data.chanll.code 是 base64 的一段表达式，eval 得 revoi 值。
-    // 取证包 chunk-vendors：u = n.playurl + "&revoi=" + c
-    if (!noRevoi(d)) {
-      var rv = revoi(d);
-      if (rv && String(u).indexOf('revoi=') < 0) u += '&revoi=' + encodeURIComponent(rv);
-    }
-    if (d.extended_param && String(u).indexOf(String(d.extended_param)) < 0)
-      u += String(d.extended_param);
-    return u;
+    var x = ['全失败' + report.length + '格'];
+    for (var ri = 0; ri < report.length; ri++) x.push(report[ri]);
+    x.push('in=' + sdkInput(body, '17').slice(0, 8));
+    x.push('bk=' + Object.keys(JSON.parse(body)).length);
+    throw new Error('软失败 ' + x.join(' '));
   }
 
   // ---------------------------------------------------------------- 入口
@@ -552,6 +564,12 @@ function PureSigner() {
     noRevoi = function () { return !!param(raw, 'norevoi'); };
     var now = Date.now();
     var p = makePayload(ch, now, defn);
+    // &sig=17|18|19|17pt|18pt|19pt|all(默认) —— 单格用于固化，all 用于一次试完
+    var sm = param(raw, 'sig');
+    if (sm && sm !== 'all') {
+      var pt = sm.indexOf('pt') >= 0, md = sm.replace('pt', '');
+      if (['17', '18', '19'].indexOf(md) >= 0) p.modes = [[md, pt ? 'pt' : 'sdk']];
+    }
     return { url: resolve(p, now) };
   }
 
