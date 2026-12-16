@@ -300,23 +300,36 @@ function PureSigner() {
     return 'pid=' + enc(m.pid) + '&guid=' + enc(m.guid) + '&appid=' + enc(m.appid)
       + '&rand_str=' + enc(m.rand_str) + '&signature=' + md5(joinSorted(m) + AUTH_SALT);
   }
+  /* 真实前端 nu()（chunk-vendors 1430530）的 get_live_info body：
+       d = x({cnlid,livepid,stream,guid,cKey,adjust,sphttps,platform,cmd,
+              encryptVer,dtype,devid,otype,appVer,app_version,channel},...)
+       a && (d.defn = a)
+     共 17 键；signature 只属于 auth 的 g 对象，rand_str 只在 get_video_info 里。
+     v1.2 之前多塞了 rand_str + signature，站点按收到的 body 重算
+     yspsdkinput 就与我们的头不一致 → code=400 server other error!。 */
   function liveBody(p, seconds) {
     var m = {
       cnlid: String(p.ch[0]), livepid: String(p.ch[1]), stream: '2', guid: p.guid,
       cKey: createCKey(String(p.ch[0]), p.guid, seconds), adjust: '1', sphttps: '1',
       platform: PLATFORM, cmd: '2', encryptVer: '8.1', dtype: '1', devid: 'devid',
       otype: 'ojson', appVer: APP_VERSION, app_version: APP_VERSION,
-      channel: 'ysp_tx', defn: p.defn, rand_str: p.liveRandom
+      channel: 'ysp_tx', defn: p.defn
     };
-    var body = JSON.parse(JSON.stringify(m));
-    body.adjust = 1;
-    body.signature = md5(joinSorted(m) + LIVE_SALT);
-    return JSON.stringify(body);
+    return JSON.stringify(m);
   }
+  /* 真实前端 xu()/p()：对 body 全部键 localeCompare 排序，
+     拼 k=decodeURI(v)（数组先 join()）后 hex_md5。
+     站点按收到的 body 同样重算来比对 yspsdkinput，故必须严格一致。 */
   function sdkInput(body) {
-    var o = JSON.parse(body), parts = [];
-    for (var i = 0; i < SDK_ORDER.length; i++)
-      parts.push(SDK_ORDER[i] + '=' + (o[SDK_ORDER[i]] == null ? '' : String(o[SDK_ORDER[i]])));
+    var o = JSON.parse(body), keys = [], i;
+    for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) keys.push(k);
+    keys.sort(function (a, b) { return a.localeCompare(b); });
+    var parts = [];
+    for (i = 0; i < keys.length; i++) {
+      var v = o[keys[i]];
+      if (Object.prototype.toString.call(v) === '[object Array]') v = v.join();
+      parts.push(keys[i] + '=' + decodeURI(v == null ? '' : String(v)));
+    }
     return md5(parts.join('&'));
   }
   function ticket(p, seconds) {
