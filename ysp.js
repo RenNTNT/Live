@@ -422,9 +422,17 @@ function YspSigner() {
     return j;
   }
   function signer() {
+    if (!global.__YSP_SIGN__) {
+      try {
+        global.__YSP_SIGN__ = new YspSigner();
+        global.__YSPSIGN__ = global.__YSP_SIGN__;
+      } catch (e) {
+        throw new Error('签名器初始化失败：' + ((e && e.message) || e));
+      }
+    }
     var s = global.__YSP_SIGN__;
     if (!s || typeof s.tokenRnd !== 'function' || typeof s.sign !== 'function')
-      throw new Error('缺少 __YSP_SIGN__ 签名钩子（tokenRnd / sign）：需注入站点 WASM 签名实现');
+      throw new Error('缺少 __YSP_SIGN__ 签名钩子（tokenRnd / sign）');
     return s;
   }
   function validUrl(u) {
@@ -551,6 +559,15 @@ function YspSigner() {
   }
   function main(item) {
     var raw = item && item.url;
+    if (param(raw, 'diag')) {
+      var info = ['WA=' + (typeof WebAssembly), 'atob=' + (typeof atob), 'ku9=' + (typeof ku9)];
+      try {
+        var sg = signer();
+        info.push('signer=ok');
+        info.push('rnd=' + sg.tokenRnd('mxptvrwh_70m87w9gnzu', '1797407274480'));
+      } catch (e) { info.push('ERR=' + ((e && e.message) || e)); }
+      throw new Error('自检: ' + info.join(' | '));
+    }
     var id = param(raw, 'id') || param(raw, 'pid');
     var ch = resolveChannel(id);
     var defn = param(raw, 'defn') || 'fhd';
@@ -561,8 +578,11 @@ function YspSigner() {
     return { url: resolve(p, now) };
   }
 
-  global.__YSP_SIGN__ = new YspSigner();
-  global.__YSPSIGN__ = global.__YSP_SIGN__;
+  // ★ 顶层零副作用：签名器延迟到 main() 内部才构造。
+  // 否则一旦真机 WebView 的 WebAssembly/atob 初始化有差，整段 IIFE 在
+  // buildJs 的 try 之前就抛，evaluateJavascript 返回 null →「脚本未返回结果」。
+  global.__YSP_SIGN__ = null;
+  global.__YSPSIGN__ = null;
   global.main = main;
   global.__YSPV2__ = { md5: md5, createCKey: createCKey, liveBody: liveBody,
     sdkInput: sdkInput, ticket: ticket, headers: headers, resolveChannel: resolveChannel };
