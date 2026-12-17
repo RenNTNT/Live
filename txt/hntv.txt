@@ -1,4 +1,5 @@
 河南频道,#genre#
+河南卫视,js:http://ilatv/hntv.js?id=hnws
 河南卫视,webview://https://static.hntv.tv/kds/#/
 河南卫视,webview://https://www.hndyjyfw.gov.cn/livePlay.html?u=1
 河南新闻,webview://https://static.hntv.tv/total/television/?id=149&u-link=1
