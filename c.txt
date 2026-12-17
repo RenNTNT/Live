@@ -3,5 +3,5 @@
 虎牙 不升https,js:http://ilatv/huya.js?id=11352876&hls=1&http=1
 山东齐鲁,js:http://ilatv/iqilu.js?id=qlpd
 山东卫视,js:http://ilatv/iqilu.js?id=sdtv
-山东齐鲁 取证,js:http://ilatv/iqilu.js?id=qlpd&diag=src
-山东齐鲁 取证分段,js:http://ilatv/iqilu.js?id=qlpd&diag=src&from=150
+取证,js:http://ilatv/iqilu.js?id=qlpd&diag=src
+分段,js:http://ilatv/iqilu.js?id=qlpd&diag=src&from=150
