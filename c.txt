@@ -1,4 +1,4 @@
-
+江苏频道,#genre#
 江苏卫视,js:http://ilatv/jstv.js?id=534
 江苏城市,js:http://ilatv/jstv.js?id=535
 江苏公共,js:http://ilatv/jstv.js?id=536
