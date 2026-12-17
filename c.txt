@@ -1,6 +1,6 @@
 #EXTINF:-1 group-title="虎牙·本地取址",虎牙 HLS代理
 js:http://ilatv/huya.js?id=11352876&hls=1
-#EXTINF:-1 group-title="虎牙·本地取址",虎牙 HLS明文
+#EXTINF:-1 group-title="虎牙·本地取址 1",虎牙 HLS明文
 js:http://ilatv/huya.js?id=11352876&hls=1&diag=probe
-#EXTINF:-1 group-title="虎牙·本地取址",虎牙 HLS裸链对比
+#EXTINF:-1 group-title="虎牙·本地取址 2",虎牙 HLS裸链对比
 js:http://ilatv/huya.js?id=11352876&hls=1&hlsraw=1
