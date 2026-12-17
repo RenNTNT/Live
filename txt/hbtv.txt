@@ -1,7 +1,14 @@
 河北卫视, js:http://ilatv/hbtv.js?id=hbws
+河北卫视,webview://https://www.hebtv.com/19/19js/st/xdszb/index.shtml?index=0
 经济生活, js:http://ilatv/hbtv.js?id=jjsh
+经济生活,webview://https://www.hebtv.com/19/19js/st/xdszb/index.shtml?index=1
 河北都市, js:http://ilatv/hbtv.js?id=hbds
+河北都市,webview://https://www.hebtv.com/19/19js/st/xdszb/index.shtml?index=2
 文旅体育, js:http://ilatv/hbtv.js?id=wlty
+文旅体育,webview://https://www.hebtv.com/19/19js/st/xdszb/index.shtml?index=3
 少儿科教, js:http://ilatv/hbtv.js?id=sekj
+少儿科教,webview://https://www.hebtv.com/19/19js/st/xdszb/index.shtml?index=4
 三农频道, js:http://ilatv/hbtv.js?id=snpd
+三农频道,webview://https://www.hebtv.com/19/19js/st/xdszb/index.shtml?index=5
 三佳购物, js:http://ilatv/hbtv.js?id=sjgw
+三佳购物,webview://https://www.hebtv.com/19/19js/st/xdszb/index.shtml?index=6
