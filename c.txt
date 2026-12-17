@@ -1,11 +1,2 @@
-江苏频道,#genre#
-江苏卫视,js:http://ilatv/jstv.js?id=534
-江苏城市,js:http://ilatv/jstv.js?id=535
-江苏公共,js:http://ilatv/jstv.js?id=536
-江苏体育,js:http://ilatv/jstv.js?id=537
-江苏影视,js:http://ilatv/jstv.js?id=542
-优漫卡通,js:http://ilatv/jstv.js?id=667
-江苏国际,js:http://ilatv/jstv.js?id=544
-江苏教育,js:http://ilatv/jstv.js?id=545
-江苏综艺,js:http://ilatv/jstv.js?id=556
+
 河南卫视, js:http://ilatv/hntv.js?id=hnws
