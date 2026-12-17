@@ -1,6 +1,6 @@
 虎牙直播,#genre#
 虎牙·默认推荐,js:http://ilatv/huya.js?id=333003&quality=2000
-虎牙·电竞,js:http://ilatv/huya.js?id=825801&quality=2000
+虎牙·电竞,js:http://ilatv/huya.js?id=11342386&quality=2000
 虎牙·赛事,js:http://ilatv/huya.js?id=660101&quality=2000
 虎牙·赛事4K,js:http://ilatv/huya.js?id=660101&quality=0
 虎牙·电竞TX线路,js:http://ilatv/huya.js?id=825801&quality=2000&cdn=tx
