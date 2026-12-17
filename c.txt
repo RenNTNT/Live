@@ -1,0 +1,6 @@
+#EXTINF:-1 group-title="诊断",虎牙取证·接口
+js:http://ilatv/huya_diag.js?id=11352876&diag=api
+#EXTINF:-1 group-title="诊断",虎牙取证·房间页
+js:http://ilatv/huya_diag.js?id=11352876&diag=page
+#EXTINF:-1 group-title="诊断",虎牙取证·备用接口
+js:http://ilatv/huya_diag.js?id=11352876&diag=alt
