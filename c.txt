@@ -1,3 +1,4 @@
 #EXTINF:-1 group-title="虎牙·本地取址",虎牙 yoo一起看
 #EXTVLCOPT:http-referrer=https://www.huya.com/
 js:http://ilatv/huya.js?id=11352876
+斗鱼纪录片,js:http://ilatv/douyu.js?id=4837387
