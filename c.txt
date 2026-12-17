@@ -1,3 +1,5 @@
 虎牙 AL线,js:http://ilatv/huya.js?id=11352876&hls=1&cdn=AL
 虎牙 裸链,js:http://ilatv/huya.js?id=11352876&hls=1&hlsraw=1
 虎牙 不升https,js:http://ilatv/huya.js?id=11352876&hls=1&http=1
+山东齐鲁,js:http://ilatv/iqilu.js?id=qlpd
+山东卫视,js:http://ilatv/iqilu.js?id=sdtv
