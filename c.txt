@@ -1,4 +1,8 @@
-#EXTINF:-1 group-title="虎牙·本地取址",虎牙 yoo一起看
+#EXTINF:-1 group-title="虎牙·本地取址",虎牙 HLS长效
 #EXTVLCOPT:http-referrer=https://www.huya.com/
-js:http://ilatv/huya.js?id=11352876
+js:http://ilatv/huya.js?id=11352876&hls=1
+
+#EXTINF:-1 group-title="虎牙·本地取址",虎牙 HLS诊断
+js:http://ilatv/huya.js?id=11352876&hls=1&diag=url
+
 斗鱼纪录片,js:http://ilatv/douyu.js?id=4837387
