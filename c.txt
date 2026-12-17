@@ -1,6 +1,4 @@
-#EXTINF:-1 group-title="虎牙·本地取址",虎牙 HLS长效
-#EXTVLCOPT:http-referrer=https://www.huya.com/
-js:http://ilatv/huya.js?id=11352876&hls=1
+虎牙测试,js:http://ilatv/huya.js?id=11352876
 
 #EXTINF:-1 group-title="虎牙·本地取址",虎牙 HLS诊断
 js:http://ilatv/huya.js?id=11352876&hls=1&diag=url
