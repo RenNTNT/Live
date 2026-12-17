@@ -1,0 +1,7 @@
+河北卫视, js:http://ilatv/hbtv.js?id=hbws
+经济生活, js:http://ilatv/hbtv.js?id=jjsh
+河北都市, js:http://ilatv/hbtv.js?id=hbds
+文旅体育, js:http://ilatv/hbtv.js?id=wlty
+少儿科教, js:http://ilatv/hbtv.js?id=sekj
+三农频道, js:http://ilatv/hbtv.js?id=snpd
+三佳购物, js:http://ilatv/hbtv.js?id=sjgw
