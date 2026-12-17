@@ -1,0 +1,13 @@
+湖南频道,#genre#
+金鹰卡通,js:http://ilatv/hunantv.js?id=jykt
+湖南经视,js:http://ilatv/hunantv.js?id=hnjs
+湖南娱乐,js:http://ilatv/hunantv.js?id=hnyl
+湖南电影,js:http://ilatv/hunantv.js?id=hndy
+湖南都市,js:http://ilatv/hunantv.js?id=hnds
+湖南电视剧,js:http://ilatv/hunantv.js?id=hndsj
+金鹰纪实,js:http://ilatv/hunantv.js?id=jyjs
+湖南爱晚,js:http://ilatv/hunantv.js?id=hnaw
+湖南国际,js:http://ilatv/hunantv.js?id=hngj
+快乐垂钓,js:http://ilatv/hunantv.js?id=klcd
+长沙新闻综合,js:http://ilatv/hunantv.js?id=csxw
+长沙政法,js:http://ilatv/hunantv.js?id=cszf
