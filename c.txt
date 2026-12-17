@@ -1,7 +1,10 @@
-虎牙 AL线,js:http://ilatv/huya.js?id=11352876&hls=1&cdn=AL
-虎牙 裸链,js:http://ilatv/huya.js?id=11352876&hls=1&hlsraw=1
-虎牙 不升https,js:http://ilatv/huya.js?id=11352876&hls=1&http=1
-山东齐鲁,js:http://ilatv/iqilu.js?id=qlpd
-山东卫视,js:http://ilatv/iqilu.js?id=sdtv
-取证,js:http://ilatv/iqilu.js?id=qlpd&diag=src
-分段,js:http://ilatv/iqilu.js?id=qlpd&diag=src&from=150
+1,js:http://ilatv/jstv.js?id=667
+3,js:http://ilatv/jstv.js?id=543
+js:http://ilatv/jstv.js?id=534
+js:http://ilatv/jstv.js?id=535
+2,js:http://ilatv/jstv.js?id=536
+js:http://ilatv/jstv.js?id=537
+js:http://ilatv/jstv.js?id=542
+js:http://ilatv/jstv.js?id=544
+js:http://ilatv/jstv.js?id=545
+js:http://ilatv/jstv.js?id=556
