@@ -1,0 +1,11 @@
+浙江频道,#genre#
+浙江卫视,webview://https://www.cztv.com/liveTV/101
+浙江钱江,webview://https://www.cztv.com/liveTV/102
+浙江经济生活,webview://https://www.cztv.com/liveTV/103
+浙江教科影视,webview://https://www.cztv.com/liveTV/104
+浙江民生休闲,webview://https://www.cztv.com/liveTV/106
+浙江新闻,webview://https://www.cztv.com/liveTV/107
+浙江少儿,webview://https://www.cztv.com/liveTV/108
+浙江国际,webview://https://www.cztv.com/liveTV/110
+浙江好易购,webview://https://www.cztv.com/liveTV/111
+浙江之江纪录,webview://https://www.cztv.com/liveTV/112
