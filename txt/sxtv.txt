@@ -1,0 +1,17 @@
+山西频道,#genre#
+山西卫视,js:http://ilatv/shanxi_ku9.js?id=shanxi-satellite
+黄河电视台,js:http://ilatv/shanxi_ku9.js?id=shanxi-huanghe
+山西经济与科技,js:http://ilatv/shanxi_ku9.js?id=shanxi-economy-tech
+山西影视,js:http://ilatv/shanxi_ku9.js?id=shanxi-film
+山西社会与法治,js:http://ilatv/shanxi_ku9.js?id=shanxi-society-law
+山西文体生活,js:http://ilatv/shanxi_ku9.js?id=shanxi-culture-sports-life
+太原-1,js:http://ilatv/shanxi_ku9.js?id=shanxi-taiyuan-1
+朔州-1,js:http://ilatv/shanxi_ku9.js?id=shanxi-shuozhou-1
+忻州综合,js:http://ilatv/shanxi_ku9.js?id=shanxi-xinzhou-general
+阳泉新闻综合,js:http://ilatv/shanxi_ku9.js?id=shanxi-yangquan-news
+吕梁-1,js:http://ilatv/shanxi_ku9.js?id=shanxi-lvliang-1
+晋中综合,js:http://ilatv/shanxi_ku9.js?id=shanxi-jinzhong-general
+长治-1,js:http://ilatv/shanxi_ku9.js?id=shanxi-changzhi-1
+晋城新闻综合,js:http://ilatv/shanxi_ku9.js?id=shanxi-jincheng-news
+临汾-1,js:http://ilatv/shanxi_ku9.js?id=shanxi-linfen-1
+运城-1,js:http://ilatv/shanxi_ku9.js?id=shanxi-yuncheng-1
