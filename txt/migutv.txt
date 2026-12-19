@@ -47,4 +47,4 @@ CGTN,js:http://ilatv/migu.js?id=cgtn
 上视纪实人文,js:http://ilatv/migu.js?id=shjsrw
 四海钓鱼,js:http://ilatv/migu.js?id=shdy
 法治天地,js:http://ilatv/migu.js?id=fztd
-湖南卫视(备),js:http://ilatv/migu.js?id=608807447
+湖南卫视(备),js:http://ilatv/migu.js?id=644368373
