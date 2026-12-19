@@ -208,6 +208,8 @@
 沾化综艺,js:http://ilatv/sdcounty.js?id=277-9
 博兴综合,js:http://ilatv/sdcounty.js?id=207-3
 博兴生活,js:http://ilatv/sdcounty.js?id=207-4
+菏泽新闻,http://live.hznet.tv:1935/live/live1/500K/tzwj_video.m3u8
+菏泽经济,http://live.hznet.tv:1935/live/live2/500K/tzwj_video.m3u8
 牡丹区新闻综合,js:http://ilatv/sdcounty.js?id=219-6
 牡丹区综艺,js:http://ilatv/sdcounty.js?id=219-17
 定陶综合,js:http://ilatv/sdcounty.js?id=27-7
