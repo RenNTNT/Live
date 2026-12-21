@@ -1,4 +1,4 @@
-影视频道,#genre#
+6 影视频道,#genre#
 陈翔六点半,https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/huya.js?cxldb
 武侠电影,https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/huya.js?29982611
 虎牙影院,https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/huya.js?11601968
@@ -18,3 +18,4 @@
 黄渤,https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/huya.js?11352876
 王宝强,https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/huya.js?30080251
 铁齿铜牙纪晓岚,https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/huya.js?11342396
+武林萌主唐小姐, js:https://abcd5c397b45d0a15.app.workbuddy.host/huya_refresh.js?sharecode=M6DFWZOL3F&id=11336726
