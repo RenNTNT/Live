@@ -350,36 +350,36 @@ CGTN,js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main
 鄄城综艺,js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/sdcounty.js?id=141-274
 东明新闻综合,js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/sdcounty.js?id=111-2
 河南频道,#genre#
-河南卫视,js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/hntv.js?id=hnws
+河南卫视,js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/henan.js?id=hnws
 河南卫视,webview://https://static.hntv.tv/kds/#/
 河南卫视,webview://https://www.hndyjyfw.gov.cn/livePlay.html?u=1
-河南新闻, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/hntv.js?id=hnxw
+河南新闻, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/henan.js?id=hnxw
 河南新闻,webview://https://static.hntv.tv/total/television/?id=149&u-link=1
-河南都市, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/hntv.js?id=hnds
+河南都市, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/henan.js?id=hnds
 河南都市,webview://https://www.hndyjyfw.gov.cn/livePlay.html?u=2
 河南都市,webview://https://www.hntv2.net/index.html#/pages/tv/index
-河南民生, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/hntv.js?id=hnms
+河南民生, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/henan.js?id=hnms
 河南民生,webview://https://www.hndyjyfw.gov.cn/livePlay.html?u=3
-河南戏曲, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/hntv.js?id=hnqy
+河南戏曲, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/henan.js?id=hnqy
 河南梨园,webview://https://www.hndyjyfw.gov.cn/livePlay.html?u=4
-河南法治, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/hntv.js?id=hmfz
+河南法治, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/henan.js?id=hmfz
 河南法治,webview://https://static.hntv.tv/total/television/?id=147&u-link=1
-河南公共, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/hntv.js?id=hngg
+河南公共, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/henan.js?id=hngg
 河南公共,webview://https://static.hntv.tv/total/television/?id=151&u-link=1
-河南乡村, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/hntv.js?id=hnxc
+河南乡村, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/henan.js?id=hnxc
 河南乡村,webview://https://static.hntv.tv/total/television/?id=152&u-link=1
 河南乡村,webview://https://www.hndyjyfw.gov.cn/livePlay.html?u=5
-河南电视剧, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/hntv.js?id=hndsj
+河南电视剧, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/henan.js?id=hndsj
 河南电视剧,webview://https://static.hntv.tv/total/television/?id=148&u-link=1
-河南文物宝库, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/hntv.js?id=wwbk
+河南文物宝库, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/henan.js?id=wwbk
 河南文物宝库,webview://https://static.hntv.tv/total/television/?id=155&u-link=1
-河南武术世界, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/hntv.js?id=xsj
+河南武术世界, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/henan.js?id=xsj
 河南武术世界,webview://https://static.hntv.tv/total/television/?id=156&u-link=1
 河南武术世界,webview://https://www.hndyjyfw.gov.cn/livePlay.html?u=6
 河南曲艺,webview://https://static.hntv.tv/total/television/?id=157&u-link=1
 河南国学,webview://https://static.hntv.tv/total/television/?id=194&u-link=1
 河南远程党员教育,webview://https://www.hndyjyfw.gov.cn/livePlay.html?u=0
-移动戏曲, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/hntv.js?id=ydxj
+移动戏曲, js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/hena.js?id=ydxj
 江苏频道,#genre#
 江苏卫视,js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/jiangsu.js?id=534
 江苏卫视,webview://https://live.jstv.com/?channelId=670
