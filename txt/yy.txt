@@ -1,4 +1,4 @@
-YY频道
+YY频道,#genre#
 武林外传,js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/yy.js?id=1355652820
 正阳门下,js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/yy.js?id=1354931580
 水浒传24h,js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/yy.js?id=1382702247
