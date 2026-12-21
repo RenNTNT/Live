@@ -1,4 +1,4 @@
-影视频道,#genre#
+虎牙频道,#genre#
 陈翔六点半,js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/huya.js?sharecode=M6DFWZOL3F&id=11274154
 武侠电影,js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/huya.js?sharecode=M6DFWZOL3F&id=29982611
 虎牙影院,js:https://gh-proxy.org/https://raw.githubusercontent.com/RenNTNT/Live/main/cjs/huya.js?sharecode=M6DFWZOL3F&id=11601968
