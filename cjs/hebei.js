@@ -3,17 +3,16 @@
 // 例:   js:http://ilatv/hbtv.js?id=hbws   河北卫视
 //       js:http://ilatv/hbtv.js?id=jjsh   经济生活
 //
-// 取流链路（实测 2026-12-17）:
+// 取流链路（实测 2026-12-25）:
 //   1) GET https://api.cmc.hebrts.cn/cmsback/api/com/article/getArticleList?catalogId=32557&siteId=1
-//      返回 news[]，每项含 liveVideo[0].formats[0].url (如 https://tv.pull.hebtv.com/jishi/weishipindao.m3u8)
-//      及 appCustomParams.movie.liveUri / liveKey
+//      返回 returnData.news[]，每项含 title、appCustomParams.movie.liveUri / liveKey
+//      优先从接口动态取 liveKey + liveUri，官网换 key 时脚本自动跟随，无需改脚本
 //   2) 播放签名（官网 linkToMd5 已解混淆）:
 //        t = parseInt(Date.now()/1000) + 7200
 //        k = md5(liveUri + liveKey + t)
-//        播放URL = liveUrl + "?t=" + t + "&k=" + k
-//   3) 实测：k 必填且必须匹配（错误→403）；t 在 now~now+86400 均可；不校验 Referer、不绑 IP
-//   => 静态秘钥现算即可，无需每次调接口；频道流地址固定，故内联映射表
-//   秘钥 liveKey = k5m9p2x8r4b3（7 个频道通用）
+//        播放URL = "https://tv.pull.hebtv.com" + liveUri + "?t=" + t + "&k=" + k
+//   3) 实测：k 必填且必须匹配（错误→403）；不校验 Referer、不绑 IP
+//   4) 接口失败时回退到内联映射表 + 内联 liveKey = g35ckd0e3wkl（2026-12-25 官网现值）
 
 // 内联标准 MD5（返回 32 位小写 hex），纯 JS 无依赖（已通过标准测试向量校验）
 function md5(string) {
@@ -67,36 +66,62 @@ function md5(string) {
 }
 
 function main(item) {
+    var ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
     var raw = ku9.getQuery(item.url, "id") || item.id || item.channel || "";
     raw = (raw + "").trim();
     if (!raw) return { m3u8: "#EXTM3U\n" };
 
-    // 频道代码 -> liveUri（来源：官网频道列表接口 catalogId=32557，实测 2026-12-17）
+    // 频道代码 -> {名称, liveUri}（兜底映射表，来源：官网频道列表接口 catalogId=32557）
     var CH = {
-        hbws: "/jishi/weishipindao.m3u8",      // 河北卫视
-        jjsh: "/jishi/jingjishenghuo.m3u8",    // 经济生活
-        hbds: "/jishi/dushipindao.m3u8",       // 河北都市
-        wlty: "/zhibo/yingshijupindao.m3u8",   // 文旅体育
-        sekj: "/jishi/shaoerkejiao.m3u8",      // 少儿科教
-        snpd: "/jishi/nongminpindao.m3u8",     // 三农频道
-        sjgw: "/zhibo/sanjiagouwu.m3u8"        // 三佳购物
+        hbws: { name: "河北卫视", uri: "/jishi/weishipindao.m3u8" },
+        jjsh: { name: "经济生活", uri: "/jishi/jingjishenghuo.m3u8" },
+        hbds: { name: "河北都市", uri: "/jishi/dushipindao.m3u8" },
+        wlty: { name: "文旅体育", uri: "/zhibo/yingshijupindao.m3u8" },
+        sekj: { name: "少儿科教", uri: "/jishi/shaoerkejiao.m3u8" },
+        snpd: { name: "三农频道", uri: "/jishi/nongminpindao.m3u8" },
+        sjgw: { name: "三佳购物", uri: "/zhibo/sanjiagouwu.m3u8" }
     };
     var URI_BY_NUM = ["","/jishi/weishipindao.m3u8","/jishi/jingjishenghuo.m3u8","/jishi/dushipindao.m3u8","/zhibo/yingshijupindao.m3u8","/jishi/shaoerkejiao.m3u8","/jishi/nongminpindao.m3u8","/zhibo/sanjiagouwu.m3u8"];
-    var uri = CH[raw] || (/^\d+$/.test(raw) ? URI_BY_NUM[parseInt(raw,10)] : "");
-    if (!uri) return { m3u8: "#EXTM3U\n" };
+    var NAME_BY_NUM = ["","河北卫视","经济生活","河北都市","文旅体育","少儿科教","三农频道","三佳购物"];
+    var FALLBACK_KEY = "g35ckd0e3wkl"; // 官网 liveKey，2026-12-25 实测
 
-    var KEY = "k5m9p2x8r4b3";
+    var ch = CH[raw];
+    if (!ch && /^\d+$/.test(raw)) {
+        var n = parseInt(raw, 10);
+        if (URI_BY_NUM[n]) ch = { name: NAME_BY_NUM[n], uri: URI_BY_NUM[n] };
+    }
+    if (!ch) {
+        for (var k in CH) { if (CH[k].name === raw) { ch = CH[k]; break; } }
+    }
+    if (!ch) return { m3u8: "#EXTM3U\n" };
+
+    // 优先从官网接口动态取 liveUri / liveKey（官网换 key 时自动跟随）
+    var uri = ch.uri;
+    var key = FALLBACK_KEY;
+    var API = "https://api.cmc.hebrts.cn/cmsback/api/com/article/getArticleList?catalogId=32557&siteId=1";
+    try {
+        var body = ku9.get(API, { "User-Agent": ua, "Cache-Control": "no-cache" });
+        var data = JSON.parse(body);
+        var news = data.returnData && data.returnData.news ? data.returnData.news : [];
+        for (var i = 0; i < news.length; i++) {
+            if (news[i].title && news[i].title.indexOf(ch.name) > -1) {
+                var mv = news[i].appCustomParams && news[i].appCustomParams.movie ? news[i].appCustomParams.movie : {};
+                if (mv.liveUri) uri = mv.liveUri;
+                if (mv.liveKey) key = mv.liveKey;
+                break;
+            }
+        }
+    } catch (e) {}
+
     var ts = new Date().getTime();
     var t = Math.floor(ts / 1000) + 7200;
-    var sign = md5(uri + KEY + t);
+    var sign = md5(uri + key + t);
 
-    var base = "https://tv.pull.hebtv.com";
-    var url = base + uri + "?t=" + t + "&k=" + sign + "&_kt=" + ts;
-
+    var url = "https://tv.pull.hebtv.com" + uri + "?t=" + t + "&k=" + sign + "&_kt=" + ts;
     return {
         url: url,
         headers: {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "User-Agent": ua,
             "Referer": "https://www.hebtv.com/"
         }
     };
